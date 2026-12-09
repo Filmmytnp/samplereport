@@ -265,7 +265,7 @@ $('ib').onclick=async()=>{
 async function enter(user){$('login').hidden=true;$('who').textContent=user.email||'';$('bar').hidden=false;await reload()}
 $('lg').onclick=async()=>{const m=$('lm');m.textContent='';
  const{data,error}=await sb.auth.signInWithPassword({email:$('le').value.trim(),password:$('lp').value});
- if(error){m.textContent='เข้าสู่ระบบไม่สำเร็จ: อีเมลหรือรหัสผ่านไม่ถูกต้อง';return}
+ if(error){m.textContent='เข้าสู่ระบบไม่สำเร็จ: '+(error.message||'ไม่ทราบสาเหตุ')+(/invalid login/i.test(error.message||'')?' (อีเมล/รหัสผ่านไม่ตรง หรือผู้ใช้ยังไม่ได้ Confirm)':'');return}
  $('lp').value='';await enter(data.user)};
 $('lp').addEventListener('keydown',e=>{if(e.key==='Enter')$('lg').click()});
 $('lo').onclick=async()=>{await sb.auth.signOut();location.reload()};
@@ -275,9 +275,8 @@ async function boot(){
  const nd=new Date(),ym=nd.getFullYear()+'-'+String(nd.getMonth()+1).padStart(2,'0');$('mon').value=ym;$('om').value=ym;
  fillUnits();render();
  if(!/^https:\/\/[^/]+\.supabase\.co/.test(SUPABASE_URL)||/^YOUR/.test(SUPABASE_ANON_KEY)){$('cfg').hidden=false;return}
- sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
- const{data}=await sb.auth.getSession();
- if(data.session)await enter(data.session.user);else $('login').hidden=false}
+ sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+ $('bar').hidden=false;$('lo').hidden=true;await reload()}
 boot();
 </script>
 </body>
