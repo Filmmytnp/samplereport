@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
 :root{--bg:#eaf0ec;--card:#fff;--tx:#1b2733;--mu:#5d6b78;--bd:#dde3e9;--pri:#1f6f4a;--rej:#d6453d;--inc:#d98a0b;--ok:#15803d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12181e;--card:#1b242c;--tx:#e8edf1;--mu:#9aa8b4;--bd:#2d3945;--pri:#5fb88a;color-scheme:dark}}
@@ -91,10 +92,16 @@ tr:hover td{background:#f4f8f5}
 .pf{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;margin-left:6px;vertical-align:middle;line-height:1.5}
 .pf.ok{background:#d7ebdd;color:#14532d}.pf.no{background:#f9d9d6;color:#8f1d16}
 .pv .pf{margin:2px 0 0}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#bar{display:flex;gap:8px;align-items:center;font-size:13px}#bar[hidden]{display:none}
+#bar button{height:auto;padding:6px 12px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:none}
+.ov{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:16px;overflow:auto}.ov[hidden]{display:none}
+.ov .card{width:100%;max-width:440px}
+.ov code{background:rgba(31,111,74,.12);padding:1px 6px;border-radius:6px;font-size:13px}
 </style>
 </head>
 <body>
-<header><h1>🧪 บันทึกรับสิ่งส่งตรวจ</h1><p>Total รายเดือนแต่ละหน่วยงาน · % ปฏิเสธ · % ไม่สมบูรณ์ · กราฟแนวโน้ม · ส่งออกเป็นรูปเพื่อ feedback</p></header>
+<header><div><h1>🧪 บันทึกรับสิ่งส่งตรวจ</h1><p>Total รายเดือนแต่ละหน่วยงาน · % ปฏิเสธ · % ไม่สมบูรณ์ · กราฟแนวโน้ม · ส่งออกเป็นรูปเพื่อ feedback</p></div><div id="bar" hidden><span id="who"></span><button id="rf">↻ รีเฟรช</button><button id="lo">ออกจากระบบ</button></div></header>
 <main>
 <aside>
 <div class="card">
@@ -111,8 +118,8 @@ tr:hover td{background:#f4f8f5}
 <label for="th">เกณฑ์ผ่าน: ต่ำกว่า (%)</label><input type="number" id="th" min="0" step="0.1" value="2">
 <div class="names" id="names"></div>
 <div class="row" style="margin-top:8px"><button id="sn">บันทึกชื่อ</button></div></details>
-<details><summary>💾 สำรอง/นำเข้าข้อมูล</summary>
-<div class="row" style="margin-top:8px"><button id="bk">สำรอง JSON</button><button id="demo">โหลดตัวอย่าง</button></div>
+<details><summary>💾 สำรอง / นำเข้าข้อมูลเก่า</summary>
+<div class="row" style="margin-top:8px"><button id="bk">สำรอง JSON</button></div>
 <label for="imp">วางข้อมูล JSON เพื่อนำเข้า</label><textarea id="imp" rows="3"></textarea>
 <div class="row" style="margin-top:6px"><button id="ib">นำเข้า</button></div></details>
 </div>
@@ -140,36 +147,63 @@ tr:hover td{background:#f4f8f5}
 </div>
 </section>
 </main>
+<div class="ov" id="login" hidden><div class="card">
+<h2>🔒 เข้าสู่ระบบ</h2>
+<label for="le">อีเมล</label><input type="email" id="le" autocomplete="username">
+<label for="lp">รหัสผ่าน</label><input type="password" id="lp" autocomplete="current-password">
+<button class="p" id="lg" style="width:100%;margin-top:14px">เข้าสู่ระบบ</button>
+<div class="msg" id="lm" style="color:var(--rej)"></div>
+</div></div>
+<div class="ov" id="cfg" hidden><div class="card">
+<h2>⚙️ ยังไม่ได้ตั้งค่า Supabase</h2>
+<p>เปิดไฟล์ <code>index.html</code> แล้วแก้ค่า <code>SUPABASE_URL</code> และ <code>SUPABASE_ANON_KEY</code> ที่ต้นสคริปต์ ให้เป็นค่าของโปรเจกต์คุณ (Project Settings → API) จากนั้นอัปโหลดใหม่</p>
+</div></div>
 <script>
-/* รองรับการดาวน์โหลดไฟล์เมื่อโฮสต์เองนอก claude.ai */
-if(!window.claude){window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}}:null}}
+/* ===== ตั้งค่า Supabase: ใส่ค่าของโปรเจกต์คุณ (Project Settings → API) ===== */
+const SUPABASE_URL='https://dbvuxrwuflvybqekmpno.supabase.co/rest/v1/';
+const SUPABASE_ANON_KEY='sb_publishable_Vc7j5VmVxORY-9Bzjjh0Nw_NSRRrAiE';
+/* ============================================================================ */
+const NU=15;
 const MT=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const fm=ym=>{const[y,m]=ym.split('-');return MT[m-1]+' '+(+y+543)};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defNames=['ER','IPD Male','IPD Female','LR','IMC','PCU',...Array.from({length:9},(_,i)=>'รพสต. แห่งที่ '+(i+1))];
-let S={units:defNames.slice(),recs:{},notes:{}},chart=null,mem=null;
-try{const j=localStorage.getItem('spec-v1');if(j)S=Object.assign(S,JSON.parse(j))}catch(e){}
-const persist=()=>{try{localStorage.setItem('spec-v1',JSON.stringify(S))}catch(e){}};
+let S={units:defNames.slice(),recs:{},notes:{},th:2},chart=null,sb=null;
 const TH=()=>S.th>0?S.th:2,ok=v=>+v.toFixed(2)<TH(),pf=v=>ok(v)?'ผ่าน':'ไม่ผ่าน',bd=v=>`<span class="pf ${ok(v)?'ok':'no'}">${pf(v)}</span>`;
-const pc=(a,t)=>t>0?a/t*100:0;
-const f1=v=>v.toFixed(2)+'%';
-const key=(u,m)=>u+'|'+m;
+const pc=(a,t)=>t>0?a/t*100:0,f1=v=>v.toFixed(2)+'%',key=(u,m)=>u+'|'+m;
 const rowsOf=u=>Object.entries(S.recs).filter(([k])=>k.split('|')[0]==u).map(([k,v])=>({m:k.split('|')[1],...v})).sort((a,b)=>a.m<b.m?-1:1);
-function msg(t,ok){const m=$('msg');m.textContent=t;m.style.color=ok?'var(--ok)':'var(--rej)'}
+function msg(t,good){const m=$('msg');m.textContent=t;m.style.color=good?'var(--ok)':'var(--rej)'}
+const setSetting=(k,v)=>sb.from('app_settings').upsert({key:k,value:v});
+function dl(name,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+/* ---------- โหลดข้อมูลจาก Supabase ---------- */
+async function loadAll(){
+ const[a,b]=await Promise.all([sb.from('monthly_records').select('*'),sb.from('app_settings').select('*')]);
+ if(a.error)throw a.error;if(b.error)throw b.error;
+ S.recs={};a.data.forEach(r=>S.recs[key(r.unit_idx,r.month)]={t:r.total,r:r.rejected,i:r.incomplete});
+ b.data.forEach(r=>{if(r.key==='units'&&Array.isArray(r.value))S.units=defNames.map((d,i)=>r.value[i]||d);
+  if(r.key==='notes'&&r.value)S.notes=r.value;if(r.key==='th'&&+r.value>0)S.th=+r.value})}
+async function reload(){try{await loadAll();fillUnits();$('th').value=TH();render();return true}catch(e){msg('โหลดข้อมูลไม่สำเร็จ: '+(e.message||e));return false}}
+/* ---------- ฟอร์ม ---------- */
 function fillUnits(){const cur=$('unit').value||'0';$('unit').innerHTML=S.units.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');$('unit').value=cur;
 $('names').innerHTML=S.units.map((n,i)=>`<input value="${esc(n)}" data-i="${i}" aria-label="ชื่อหน่วยงาน ${i+1}">`).join('')}
 function preview(){const t=+$('tot').value,r=+$('rej').value,i=+$('inc').value;$('pr').textContent=t>0?f1(pc(r,t)):'–';$('pi').textContent=t>0?f1(pc(i,t)):'–';$('pp').innerHTML=t>0?bd(pc(r,t)):'';$('pq').innerHTML=t>0?bd(pc(i,t)):''}
 ['tot','rej','inc'].forEach(id=>$(id).addEventListener('input',preview));
-$('save').onclick=()=>{
+$('save').onclick=async()=>{
  const u=$('unit').value,m=$('mon').value,t=+$('tot').value,r=+$('rej').value||0,i=+$('inc').value||0;
  if(!m)return msg('กรุณาเลือกเดือน/ปี');
  if(!(t>0))return msg('กรุณากรอก Total มากกว่า 0');
  if(r<0||i<0||r>t||i>t)return msg('จำนวนปฏิเสธ/ไม่สมบูรณ์ ต้องไม่เกิน Total');
- S.recs[key(u,m)]={t,r,i};persist();
+ $('save').disabled=true;
+ const{error}=await sb.from('monthly_records').upsert({unit_idx:+u,month:m,total:t,rejected:r,incomplete:i},{onConflict:'unit_idx,month'});
+ $('save').disabled=false;
+ if(error)return msg('บันทึกไม่สำเร็จ: '+error.message);
+ S.recs[key(u,m)]={t,r,i};
  msg('บันทึก '+S.units[u]+' '+fm(m)+' แล้ว',1);
  $('tot').value=$('rej').value=$('inc').value='';preview();render()};
-$('unit').onchange=render;$('fbt').oninput=()=>{S.notes[$('unit').value]=$('fbt').value;persist();renderFb()};
+$('unit').onchange=render;
+let nt=null;
+$('fbt').oninput=()=>{S.notes[$('unit').value]=$('fbt').value;renderFb();clearTimeout(nt);nt=setTimeout(()=>setSetting('notes',S.notes),800)};
 function renderFb(){const v=$('fbt').value.trim();$('fo').hidden=!v;$('fo').textContent=v?'💬 Feedback: '+v:''}
 function render(){
  const u=$('unit').value,rs=rowsOf(u);$('fbt').value=S.notes[u]||'';renderFb();
@@ -179,7 +213,7 @@ function render(){
  if(rs.length){const a=rs[rs.length-1],ar=pc(a.r,a.t),ai=pc(a.i,a.t);sm=`${fm(a.m)}: Total ${a.t.toLocaleString()} รายการ · ปฏิเสธ ${f1(ar)} (${pf(ar)}) · ไม่สมบูรณ์ ${f1(ai)} (${pf(ai)})`;
  if(rs.length>1){const b=rs[rs.length-2],dr=ar-pc(b.r,b.t),di=ai-pc(b.i,b.t);const w=d=>Math.abs(d)<.005?'ทรงตัว':(d>0?'เพิ่มขึ้น':'ลดลง')+' '+Math.abs(d).toFixed(2)+' จุด';sm+=`\nเทียบ ${fm(b.m)}: ปฏิเสธ ${w(dr)} · ไม่สมบูรณ์ ${w(di)}`}}
  $('sm').style.whiteSpace='pre-line';$('sm').textContent=sm;
- const tr=(d)=>Math.abs(d)<.005?'–':`<span class="${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${Math.abs(d).toFixed(2)}</span>`;
+ const tr=d=>Math.abs(d)<.005?'–':`<span class="${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${Math.abs(d).toFixed(2)}</span>`;
  $('tb').innerHTML='<tr><th>เดือน</th><th>Total</th><th>ปฏิเสธ</th><th>%ปฏิเสธ</th><th>แนวโน้ม</th><th>ไม่สมบูรณ์</th><th>%ไม่สมบูรณ์</th><th>แนวโน้ม</th><th class="no"></th></tr>'+
  (rs.length?rs.map((x,k)=>{const p=rs[k-1],r1=pc(x.r,x.t),i1=pc(x.i,x.t);
  return `<tr><td>${fm(x.m)}</td><td>${x.t.toLocaleString()}</td><td>${x.r}</td><td class="cr">${f1(r1)}${bd(r1)}</td><td>${p?tr(r1-pc(p.r,p.t)):'–'}</td><td>${x.i}</td><td class="ci">${f1(i1)}${bd(i1)}</td><td>${p?tr(i1-pc(p.i,p.t)):'–'}</td><td class="no"><button class="x" data-e="${x.m}">แก้</button> <button class="x" data-d="${x.m}">ลบ</button></td></tr>`}).join(''):'<tr><td colspan="9" style="text-align:center;color:#8a97a3">ไม่มีข้อมูล</td></tr>');
@@ -192,38 +226,59 @@ function render(){
  plugins:{legend:{labels:{color:'#1b2733',font:{family:'Sarabun'}}}},
  scales:{x:{ticks:{color:'#1b2733'}},y:{beginAtZero:true,title:{display:true,text:'%',color:'#1b2733'},ticks:{color:'#1b2733'}},y1:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},title:{display:true,text:'Total',color:'#1b2733'},ticks:{color:'#1b2733'}}}}});
  renderOv()}
-$('tb').onclick=e=>{const b=e.target.closest('button');if(!b)return;const u=$('unit').value;
+$('tb').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const u=$('unit').value;
  if(b.dataset.e){const m=b.dataset.e,x=S.recs[key(u,m)];$('mon').value=m;$('tot').value=x.t;$('rej').value=x.r;$('inc').value=x.i;preview();msg('แก้ไขแล้วกดบันทึกเพื่อยืนยัน',1)}
- else if(b.dataset.d){if(b.dataset.c){delete S.recs[key(u,b.dataset.d)];persist();render()}else{b.dataset.c=1;b.textContent='ยืนยัน?'}}};
+ else if(b.dataset.d){if(b.dataset.c){const m=b.dataset.d;const{error}=await sb.from('monthly_records').delete().eq('unit_idx',+u).eq('month',m);
+  if(error)return msg('ลบไม่สำเร็จ: '+error.message);delete S.recs[key(u,m)];render()}else{b.dataset.c=1;b.textContent='ยืนยัน?'}}};
 function renderOv(){const m=$('om').value;$('os').textContent=(m?'เดือน '+fm(m)+' · ':'')+'เกณฑ์ผ่าน: ต่ำกว่า '+TH()+'%';
  let a=0,r=0,i=0;
  const rows=S.units.map((n,k)=>{const x=S.recs[key(k,m)];if(!x)return `<tr><td>${esc(n)}</td><td colspan="5" style="text-align:center;color:#8a97a3">ไม่มีข้อมูล</td></tr>`;a+=x.t;r+=x.r;i+=x.i;
  return `<tr><td>${esc(n)}</td><td>${x.t.toLocaleString()}</td><td>${x.r}</td><td class="cr">${f1(pc(x.r,x.t))}${bd(pc(x.r,x.t))}</td><td>${x.i}</td><td class="ci">${f1(pc(x.i,x.t))}${bd(pc(x.i,x.t))}</td></tr>`}).join('');
  $('ot').innerHTML='<tr><th>หน่วยงาน</th><th>Total</th><th>ปฏิเสธ</th><th>%ปฏิเสธ</th><th>ไม่สมบูรณ์</th><th>%ไม่สมบูรณ์</th></tr>'+rows+
- `<tr style="font-weight:700;background:#f1f7f6"><td>รวม</td><td>${a.toLocaleString()}</td><td>${r}</td><td class="cr">${f1(pc(r,a))}${a?bd(pc(r,a)):""}</td><td>${i}</td><td class="ci">${f1(pc(i,a))}${a?bd(pc(i,a)):""}</td></tr>`}
+ `<tr style="font-weight:700;background:#eef4f0"><td>รวม</td><td>${a.toLocaleString()}</td><td>${r}</td><td class="cr">${f1(pc(r,a))}${a?bd(pc(r,a)):''}</td><td>${i}</td><td class="ci">${f1(pc(i,a))}${a?bd(pc(i,a)):''}</td></tr>`}
 $('om').onchange=renderOv;
-async function exportImg(id,name,out){
- out.textContent='กำลังสร้างรูป...';
+async function exportImg(id,name,out){out.textContent='กำลังสร้างรูป...';
  const el=$(id),hide=[...el.querySelectorAll('.no')];hide.forEach(h=>h.style.display='none');
- try{const c=await html2canvas(el,{scale:2,backgroundColor:'#ffffff'});
- const blob=await new Promise(r=>c.toBlob(r,'image/png'));
- const d=await claude.use('downloads');
- if(!d){out.textContent='ไม่สามารถบันทึกไฟล์ในมุมมองนี้ได้ ลองเปิดหน้านี้ใน claude.ai';return}
- await d.save({filename:name+'.png',data:blob});out.textContent='บันทึกรูปแล้ว ✓'}
- catch(e){out.textContent=(e&&e.code==='declined')?'ยกเลิกการบันทึก':'บันทึกรูปไม่สำเร็จ: '+(e&&e.message||'')}
- finally{hide.forEach(h=>h.style.display='')}}
+ try{const c=await html2canvas(el,{scale:2,backgroundColor:'#ffffff'});const blob=await new Promise(r=>c.toBlob(r,'image/png'));dl(name+'.png',blob);out.textContent='บันทึกรูปแล้ว ✓'}
+ catch(e){out.textContent='บันทึกรูปไม่สำเร็จ'}finally{hide.forEach(h=>h.style.display='')}}
 const safe=s=>s.replace(/[\\/:*?"<>|\s]+/g,'_');
 $('exp').onclick=()=>exportImg('rep','feedback_'+safe(S.units[$('unit').value])+'_'+new Date().toISOString().slice(0,10),$('em'));
 $('oe').onclick=()=>exportImg('ov','overview_'+($('om').value||'all'),$('em'));
-$('sn').onclick=()=>{document.querySelectorAll('#names input').forEach(i=>{S.units[+i.dataset.i]=i.value.trim()||defNames[+i.dataset.i]});persist();fillUnits();render()};
-$('bk').onclick=async()=>{const d=await claude.use('downloads');const j=JSON.stringify(S);$('imp').value=j;
- if(d)try{await d.save({filename:'specimen-backup.json',data:new Blob([j],{type:'application/json'})})}catch(e){}};
-$('ib').onclick=()=>{try{const o=JSON.parse($('imp').value);if(!o.units||!o.recs)throw 0;S={units:o.units,recs:o.recs,notes:o.notes||{},th:o.th};persist();fillUnits();render();msg('นำเข้าข้อมูลแล้ว',1)}catch(e){msg('รูปแบบ JSON ไม่ถูกต้อง')}};
-$('demo').onclick=()=>{const n=new Date();for(let u=0;u<S.units.length;u++){let t=300+u*40;for(let k=5;k>=0;k--){const d=new Date(n.getFullYear(),n.getMonth()-k,1);const m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
- S.recs[key(u,m)]={t:t+Math.round(Math.random()*60),r:Math.round(Math.random()*t*.04),i:Math.round(Math.random()*t*.06)}}}persist();render();msg('โหลดข้อมูลตัวอย่างแล้ว',1)};
-const nd=new Date(),ym=nd.getFullYear()+'-'+String(nd.getMonth()+1).padStart(2,'0');$('mon').value=ym;$('om').value=ym;
-$('th').value=TH();$('th').onchange=()=>{S.th=+$('th').value>0?+$('th').value:2;persist();preview();render()};
-fillUnits();render();
+/* ---------- ตั้งค่า / สำรอง / นำเข้า ---------- */
+$('sn').onclick=async()=>{document.querySelectorAll('#names input').forEach(i=>{S.units[+i.dataset.i]=i.value.trim()||defNames[+i.dataset.i]});
+ const{error}=await setSetting('units',S.units);if(error)return msg('บันทึกชื่อไม่สำเร็จ: '+error.message);fillUnits();render();msg('บันทึกชื่อหน่วยงานแล้ว',1)};
+$('th').onchange=async()=>{S.th=+$('th').value>0?+$('th').value:2;$('th').value=S.th;const{error}=await setSetting('th',S.th);if(error)msg('บันทึกเกณฑ์ไม่สำเร็จ: '+error.message);preview();render()};
+$('bk').onclick=()=>{const j=JSON.stringify(S);$('imp').value=j;dl('specimen-backup.json',new Blob([j],{type:'application/json'}))};
+$('ib').onclick=async()=>{
+ let o;try{o=JSON.parse($('imp').value)}catch(e){return msg('รูปแบบ JSON ไม่ถูกต้อง')}
+ if(!o||typeof o.recs!=='object')return msg('ไม่พบข้อมูล recs ใน JSON');
+ const rows=[];let skip=0;
+ Object.entries(o.recs).forEach(([k,v])=>{const[u,m]=k.split('|'),t=+v.t,r=+v.r||0,i=+v.i||0;
+  if(/^\d+$/.test(u)&&+u<NU&&/^\d{4}-\d{2}$/.test(m)&&t>0&&r>=0&&i>=0&&r<=t&&i<=t)rows.push({unit_idx:+u,month:m,total:t,rejected:r,incomplete:i});else skip++});
+ msg('กำลังนำเข้า...',1);
+ for(let k=0;k<rows.length;k+=500){const{error}=await sb.from('monthly_records').upsert(rows.slice(k,k+500),{onConflict:'unit_idx,month'});if(error)return msg('นำเข้าไม่สำเร็จ: '+error.message)}
+ if(Array.isArray(o.units)){S.units=defNames.map((d,i)=>String(o.units[i]||'').trim()||d);await setSetting('units',S.units)}
+ if(o.notes&&typeof o.notes==='object'){S.notes=o.notes;await setSetting('notes',S.notes)}
+ if(+o.th>0){S.th=+o.th;await setSetting('th',S.th)}
+ await reload();msg(`นำเข้า ${rows.length} รายการ`+(skip?` (ข้าม ${skip} รายการที่ข้อมูลไม่ถูกต้อง)`:''),1)};
+/* ---------- เข้าสู่ระบบ ---------- */
+async function enter(user){$('login').hidden=true;$('who').textContent=user.email||'';$('bar').hidden=false;await reload()}
+$('lg').onclick=async()=>{const m=$('lm');m.textContent='';
+ const{data,error}=await sb.auth.signInWithPassword({email:$('le').value.trim(),password:$('lp').value});
+ if(error){m.textContent='เข้าสู่ระบบไม่สำเร็จ: อีเมลหรือรหัสผ่านไม่ถูกต้อง';return}
+ $('lp').value='';await enter(data.user)};
+$('lp').addEventListener('keydown',e=>{if(e.key==='Enter')$('lg').click()});
+$('lo').onclick=async()=>{await sb.auth.signOut();location.reload()};
+$('rf').onclick=async()=>{$('rf').disabled=true;await reload();$('rf').disabled=false};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sb&&!$('bar').hidden)reload()});
+async function boot(){
+ const nd=new Date(),ym=nd.getFullYear()+'-'+String(nd.getMonth()+1).padStart(2,'0');$('mon').value=ym;$('om').value=ym;
+ fillUnits();render();
+ if(!/^https:\/\/[^/]+\.supabase\.co/.test(SUPABASE_URL)||/^YOUR/.test(SUPABASE_ANON_KEY)){$('cfg').hidden=false;return}
+ sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ const{data}=await sb.auth.getSession();
+ if(data.session)await enter(data.session.user);else $('login').hidden=false}
+boot();
 </script>
 </body>
 </html>
