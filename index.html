@@ -90,7 +90,7 @@ tr:hover td{background:#f4f8f5}
 #rep h3,#ov h3{color:#14392b}
 .fbout{background:#f4f8f5;border-color:#a9c7b6}
 .pf{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;margin-left:6px;vertical-align:middle;line-height:1.5}
-.pf.ok{background:#d7ebdd;color:#14532d}.pf.no{background:#f9d9d6;color:#8f1d16}
+.pf.ok{background:#d7ebdd;color:#14532d}.pf.bad{background:#f9d9d6;color:#8f1d16}
 .pv .pf{margin:2px 0 0}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 #bar{display:flex;gap:8px;align-items:center;font-size:13px}#bar[hidden]{display:none}
@@ -160,8 +160,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
 </div></div>
 <script>
 /* ===== ตั้งค่า Supabase: ใส่ค่าของโปรเจกต์คุณ (Project Settings → API) ===== */
-const SUPABASE_URL='https://dbvuxrwuflvybqekmpno.supabase.co';
-const SUPABASE_ANON_KEY='sb_publishable_Vc7j5VmVxORY-9Bzjjh0Nw_NSRRrAiE';
+const SUPABASE_URL='https://YOUR-PROJECT.supabase.co';
+const SUPABASE_ANON_KEY='YOUR-ANON-KEY';
 /* ============================================================================ */
 const NU=15;
 const MT=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
@@ -170,7 +170,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defNames=['ER','IPD Male','IPD Female','LR','IMC','PCU',...Array.from({length:9},(_,i)=>'รพสต. แห่งที่ '+(i+1))];
 let S={units:defNames.slice(),recs:{},notes:{},th:2},chart=null,sb=null;
-const TH=()=>S.th>0?S.th:2,ok=v=>+v.toFixed(2)<TH(),pf=v=>ok(v)?'ผ่าน':'ไม่ผ่าน',bd=v=>`<span class="pf ${ok(v)?'ok':'no'}">${pf(v)}</span>`;
+const TH=()=>S.th>0?S.th:2,ok=v=>+v.toFixed(2)<TH(),pf=v=>ok(v)?'ผ่าน':'ไม่ผ่าน',bd=v=>`<span class="pf ${ok(v)?'ok':'bad'}">${pf(v)}</span>`;
 const pc=(a,t)=>t>0?a/t*100:0,f1=v=>v.toFixed(2)+'%',key=(u,m)=>u+'|'+m;
 const rowsOf=u=>Object.entries(S.recs).filter(([k])=>k.split('|')[0]==u).map(([k,v])=>({m:k.split('|')[1],...v})).sort((a,b)=>a.m<b.m?-1:1);
 function msg(t,good){const m=$('msg');m.textContent=t;m.style.color=good?'var(--ok)':'var(--rej)'}
@@ -275,7 +275,8 @@ async function boot(){
  const nd=new Date(),ym=nd.getFullYear()+'-'+String(nd.getMonth()+1).padStart(2,'0');$('mon').value=ym;$('om').value=ym;
  fillUnits();render();
  if(!/^https:\/\/[^/]+\.supabase\.co/.test(SUPABASE_URL)||/^YOUR/.test(SUPABASE_ANON_KEY)){$('cfg').hidden=false;return}
- sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+ let base;try{base=new URL(SUPABASE_URL.trim()).origin}catch(e){$('cfg').hidden=false;return}
+ sb=supabase.createClient(base,SUPABASE_ANON_KEY.trim(),{auth:{persistSession:false,autoRefreshToken:false}});
  $('bar').hidden=false;$('lo').hidden=true;await reload()}
 boot();
 </script>
